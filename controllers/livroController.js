@@ -1,5 +1,6 @@
 import db from "../models/index.js"
 const {Livro} = db
+import { Op } from "sequelize";
 
 const getAllLivro = async (req,res,next) => {
     try {
@@ -12,9 +13,9 @@ const getAllLivro = async (req,res,next) => {
 
 const getLivroByGenero =  async(req,res,next) => {
     try {
-        const genero = req.params.genero.toLowerCase();
+        const genero = req.params.genero;
         const livroGenero = await Livro.findAll({
-            where:{genero : genero},
+            where:{genero : {[Op.iLike] : `%${genero}%`}},
             raw: true
         })
         
@@ -32,9 +33,9 @@ const getLivroByGenero =  async(req,res,next) => {
 
 const getLivroByAutor = async(req,res,next) => {
     try {
-        const autor = req.params.autor.toLowerCase();
+        const autor = req.params.autor;
         const livroAutor = await Livro.findAll({
-            where:{autor:autor},
+            where:{autor:{[Op.iLike] : `%${autor}%`}},
             raw:true
         })
         
@@ -44,6 +45,35 @@ const getLivroByAutor = async(req,res,next) => {
             throw error;
         }
         return res.json(livroAutor);
+        
+    } catch (error) {
+        next(error);
+    }
+}
+
+const getLivroByTitulo = async(req,res,next) => {
+    try {
+        const titulo = req.query.titulo;
+        if(!titulo){
+            const error = new Error("Insira o titulo do Livro")
+            error.status = 400;
+            throw error;
+        }
+
+        const livroTitulo = await Livro.findAll({
+            where:{
+                titulo:{[Op.iLike] : `%${titulo}%`},
+            },
+            raw:true
+        })
+
+        if(livroTitulo.length === 0 ){
+            const error = new Error("Titulo nao encontrado");
+            error.status = 404;
+            throw error;
+        }
+        return res.json(livroTitulo)
+
         
     } catch (error) {
         next(error);
@@ -81,16 +111,16 @@ const createLivro = async(req,res,next) => {
     try {
         const {titulo, autor, genero, quantidade} = req.body
         
-        if(!titulo || !autor || !genero || !quantidade || quantidade === 0 ){
+        if(!titulo || !autor || !genero || !quantidade|| quantidade < 0 || quantidade === 0 ){
             const error = new Error("Dados obrigatorios faltando");
             error.status = 400;
             throw error;
         }
 
         await Livro.create({
-            titulo: titulo.toLowerCase(),
-            autor: autor.toLowerCase(),
-            genero: genero.toLowerCase(),
+            titulo: titulo,
+            autor: autor,
+            genero: genero,
             quantidade:quantidade
 
         })
@@ -114,7 +144,7 @@ const deleteLivro = async(req,res, next) => {
         const del = await Livro.destroy({
             where:{id:id}
         })
-        
+
         if (del === 0) {
             const error = new Error("Livro nao encontrado");
             error.status = 404;
@@ -133,6 +163,7 @@ export default {
     getAllLivro,
     getLivroByAutor,
     getLivroByGenero,
+    getLivroByTitulo,
     getLivroById,
     createLivro,
     deleteLivro
